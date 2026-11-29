@@ -1,0 +1,271 @@
+const API_URL = import.meta.env.VITE_API_URL || '';
+
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public details?: unknown
+  ) {
+    super(message);
+  }
+}
+
+function getToken(): string | null {
+  return localStorage.getItem('token');
+}
+
+export async function api<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const headers = new Headers(options.headers || {});
+  if (!(options.body instanceof FormData)) {
+    headers.set('Content-Type', 'application/json');
+  }
+  const token = getToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+
+  const response = await fetch(`${API_URL}${path}`, {
+    ...options,
+    headers,
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new ApiError(data.error || 'Request failed', response.status, data.details);
+  }
+  return data as T;
+}
+
+export const authApi = {
+  login: (email: string, password: string) =>
+    api<{ token: string; user: AdminUser }>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+  me: () => api<AdminUser>('/api/auth/me'),
+};
+
+export const analyticsApi = {
+  overview: () => api<OverviewStats>('/api/analytics/overview'),
+  faqs: () => api<{ items: FaqStat[] }>('/api/analytics/faqs'),
+  usage: () => api<{ items: UsageDay[] }>('/api/analytics/usage'),
+};
+
+export const knowledgeApi = {
+  documents: (params?: { search?: string; page?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.search) q.set('search', params.search);
+    if (params?.page) q.set('page', String(params.page));
+    return api<{ items: KnowledgeDocument[]; total: number }>(
+      `/api/knowledge/documents?${q.toString()}`
+    );
+  },
+  upload: (file: File, category?: string, sourceType?: string) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (category) form.append('category', category);
+    if (sourceType) form.append('sourceType', sourceType);
+    return api<KnowledgeDocument>('/api/knowledge/documents/upload', {
+      method: 'POST',
+      body: form,
+    });
+  },
+  reindex: (id: string) =>
+    api(`/api/knowledge/documents/${id}/reindex`, { method: 'POST' }),
+  remove: (id: string) =>
+    api(`/api/knowledge/documents/${id}`, { method: 'DELETE' }),
+  jobs: () => api<{ items: IngestionJob[] }>('/api/knowledge/jobs'),
+  websites: () => api<{ items: WebsiteSource[] }>('/api/knowledge/websites'),
+  addWebsite: (body: Record<string, unknown>) =>
+    api('/api/knowledge/websites', { method: 'POST', body: JSON.stringify(body) }),
+  syncWebsite: (id: string) =>
+    api(`/api/knowledge/websites/${id}/sync`, { method: 'POST' }),
+  deleteWebsite: (id: string) =>
+    api(`/api/knowledge/websites/${id}`, { method: 'DELETE' }),
+  databases: () => api<{ items: DatabaseConnection[] }>('/api/knowledge/databases'),
+  addDatabase: (body: Record<string, unknown>) =>
+    api('/api/knowledge/databases', { method: 'POST', body: JSON.stringify(body) }),
+  syncDatabase: (id: string) =>
+    api(`/api/knowledge/databases/${id}/sync`, { method: 'POST' }),
+  deleteDatabase: (id: string) =>
+    api(`/api/knowledge/databases/${id}`, { method: 'DELETE' }),
+};
+
+export const chatsApi = {
+  users: (search?: string) =>
+    api<{ items: TelegramUser[] }>(
+      `/api/chats/users${search ? `?search=${encodeURIComponent(search)}` : ''}`
+    ),
+  conversations: (page = 1) =>
+    api<{ items: Conversation[]; total: number }>(`/api/chats/conversations?page=${page}`),
+  conversation: (id: string) => api<ConversationDetail>(`/api/chats/conversations/${id}`),
+  unanswered: () => api<{ items: Message[] }>('/api/chats/unanswered'),
+  feedback: (body: Record<string, unknown>) =>
+    api('/api/chats/feedback', { method: 'POST', body: JSON.stringify(body) }),
+};
+
+export const aiApi = {
+  active: () => api<AIConfig | null>('/api/ai/active'),
+  save: (body: Partial<AIConfig>) =>
+    api<AIConfig>('/api/ai', { method: 'PUT', body: JSON.stringify(body) }),
+  playground: (question: string, history: Array<{ role: 'user' | 'assistant'; content: string }> = []) =>
+    api<PlaygroundResult>('/api/ai/playground', {
+      method: 'POST',
+      body: JSON.stringify({ question, history }),
+    }),
+};
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+}
+
+export interface OverviewStats {
+  totalUsers: number;
+  totalConversations: number;
+  totalMessages: number;
+  knowledgeDocs: number;
+  knowledgeChunks: number;
+  failedJobs: number;
+  unanswered: number;
+  aiUsage: {
+    promptTokens: number;
+    completionTokens: number;
+    estimatedCostUsd: number;
+    aiRequestCount: number;
+  };
+  daily: UsageDay[];
+}
+
+export interface UsageDay {
+  date: string;
+  activeUsers: number;
+  messageCount: number;
+  aiRequestCount: number;
+  promptTokens: number;
+  completionTokens: number;
+  estimatedCostUsd: number;
+  avgLatencyMs: number;
+  unansweredCount: number;
+}
+
+export interface FaqStat {
+  id: string;
+  question: string;
+  count: number;
+  lastAskedAt: string;
+}
+
+export interface KnowledgeDocument {
+  id: string;
+  originalName: string;
+  sourceType: string;
+  category?: string | null;
+  status: string;
+  chunkCount: number;
+  version: number;
+  errorMessage?: string | null;
+  uploadedAt: string;
+  lastIndexedAt?: string | null;
+}
+
+export interface IngestionJob {
+  id: string;
+  type: string;
+  status: string;
+  progress: number;
+  errorMessage?: string | null;
+  createdAt: string;
+  document?: { originalName: string } | null;
+  website?: { url: string } | null;
+  dbConn?: { name: string } | null;
+}
+
+export interface WebsiteSource {
+  id: string;
+  url: string;
+  name?: string | null;
+  maxPages: number;
+  crawlDepth: number;
+  lastSyncStatus: string;
+  pageCount: number;
+  lastCrawledAt?: string | null;
+}
+
+export interface DatabaseConnection {
+  id: string;
+  name: string;
+  type: string;
+  host?: string | null;
+  database?: string | null;
+  lastSyncStatus: string;
+  lastSyncedAt?: string | null;
+  selectedTables: string[];
+  selectedCollections: string[];
+}
+
+export interface TelegramUser {
+  id: string;
+  telegramId: string;
+  username?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  isBlocked: boolean;
+  _count?: { conversations: number };
+}
+
+export interface Conversation {
+  id: string;
+  chatId: string;
+  sessionId: string;
+  isActive: boolean;
+  lastMessageAt: string;
+  messageCount: number;
+  telegramUser: TelegramUser;
+  messages: Array<{ content: string; role: string }>;
+}
+
+export interface Message {
+  id: string;
+  role: string;
+  content: string;
+  createdAt: string;
+  isUnanswered?: boolean;
+  latencyMs?: number | null;
+  sources?: unknown;
+  conversation?: Conversation;
+}
+
+export interface ConversationDetail extends Conversation {
+  messages: Message[];
+}
+
+export interface AIConfig {
+  id?: string;
+  name: string;
+  model: string;
+  systemInstructions: string;
+  responseStyle: string;
+  temperature: number;
+  maxTokens: number;
+  retrievalTopK: number;
+  retrievalThreshold: number;
+  fallbackResponse: string;
+  language: string;
+  includeSources: boolean;
+  maxContextTokens: number;
+  isActive: boolean;
+}
+
+export interface PlaygroundResult {
+  answer: string;
+  sources: Array<{ fileName: string; score: number; sourceType: string; excerpt: string }>;
+  isUnanswered: boolean;
+  latencyMs: number;
+  promptTokens: number;
+  completionTokens: number;
+  model: string;
+}
