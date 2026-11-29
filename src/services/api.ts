@@ -1,4 +1,5 @@
-const API_URL = import.meta.env.VITE_API_URL || '';
+// Prefer same-origin (Vercel /api rewrite → Render). Set VITE_API_URL only to hit API directly.
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 export class ApiError extends Error {
   constructor(
