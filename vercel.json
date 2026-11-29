@@ -2,11 +2,11 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://telegram-chatbot-qgqs.onrender.com/api/:path*"
+      "destination": "https://telegram-chatbot-qmgc.onrender.com/api/:path*"
     },
     {
       "source": "/health",
-      "destination": "https://telegram-chatbot-qgqs.onrender.com/health"
+      "destination": "https://telegram-chatbot-qmgc.onrender.com/health"
     },
     {
       "source": "/(.*)",
