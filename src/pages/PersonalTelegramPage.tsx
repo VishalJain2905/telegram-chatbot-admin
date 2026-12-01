@@ -223,22 +223,24 @@ export default function PersonalTelegramPage() {
             <form onSubmit={onStartConnect} className="grid gap-3 md:grid-cols-3">
               <input
                 className="rounded-xl border border-ink-200 bg-transparent px-3 py-2 text-sm dark:border-ink-700"
-                placeholder="API ID"
+                placeholder="API ID (e.g. 25421290)"
                 value={apiId}
-                onChange={(e) => setApiId(e.target.value)}
+                onChange={(e) => setApiId(e.target.value.replace(/^TELEGRAM_API_ID\s*=\s*/i, ''))}
                 required
               />
               <input
                 className="rounded-xl border border-ink-200 bg-transparent px-3 py-2 text-sm dark:border-ink-700"
-                placeholder="API Hash"
+                placeholder="API Hash only (no TELEGRAM_API_HASH=)"
                 type="password"
                 value={apiHash}
-                onChange={(e) => setApiHash(e.target.value)}
+                onChange={(e) =>
+                  setApiHash(e.target.value.replace(/^TELEGRAM_API_HASH\s*=\s*/i, '').trim())
+                }
                 required
               />
               <input
                 className="rounded-xl border border-ink-200 bg-transparent px-3 py-2 text-sm dark:border-ink-700"
-                placeholder="Phone (+91…)"
+                placeholder="Phone +919993746976"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 required
