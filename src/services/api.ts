@@ -148,16 +148,35 @@ export const personalTelegramApi = {
   disconnect: () =>
     api('/api/personal-telegram/disconnect', { method: 'POST', body: JSON.stringify({}) }),
   refreshChats: () =>
-    api<{ items: PersonalTelegramChat[] }>('/api/personal-telegram/chats/refresh', {
-      method: 'POST',
-      body: JSON.stringify({}),
-    }),
-  chats: (params?: { search?: string; selectedOnly?: boolean }) => {
+    api<{ items: PersonalTelegramChat[]; selectedCount?: number; totalCount?: number }>(
+      '/api/personal-telegram/chats/refresh',
+      { method: 'POST', body: JSON.stringify({}) }
+    ),
+  chats: (params?: {
+    search?: string;
+    selectedOnly?: boolean;
+    chatType?: string;
+    importedOnly?: boolean;
+    notImportedOnly?: boolean;
+  }) => {
     const q = new URLSearchParams();
     if (params?.search) q.set('search', params.search);
     if (params?.selectedOnly) q.set('selectedOnly', 'true');
-    return api<{ items: PersonalTelegramChat[] }>(`/api/personal-telegram/chats?${q}`);
+    if (params?.chatType) q.set('chatType', params.chatType);
+    if (params?.importedOnly) q.set('importedOnly', 'true');
+    if (params?.notImportedOnly) q.set('notImportedOnly', 'true');
+    return api<{
+      items: PersonalTelegramChat[];
+      selectedCount: number;
+      totalCount: number;
+    }>(`/api/personal-telegram/chats?${q}`);
   },
+  previewChat: (chatId: string, limit = 40) =>
+    api<{
+      chat: PersonalTelegramChat;
+      source: string;
+      items: PersonalTelegramPreviewMessage[];
+    }>(`/api/personal-telegram/chats/${chatId}/preview?limit=${limit}`),
   updateChat: (
     chatId: string,
     body: {
@@ -166,6 +185,7 @@ export const personalTelegramApi = {
       syncEnabled?: boolean;
       autoReplyEnabled?: boolean;
       reviewApproved?: boolean;
+      consentGranted?: boolean;
     }
   ) =>
     api(`/api/personal-telegram/chats/${chatId}`, {
@@ -173,17 +193,28 @@ export const personalTelegramApi = {
       body: JSON.stringify(body),
     }),
   bulkSelect: (chatIds: string[], selected: boolean) =>
-    api<{ items: PersonalTelegramChat[] }>('/api/personal-telegram/chats/bulk-select', {
+    api<{ items: PersonalTelegramChat[]; selectedCount?: number; totalCount?: number }>(
+      '/api/personal-telegram/chats/bulk-select',
+      { method: 'POST', body: JSON.stringify({ chatIds, selected }) }
+    ),
+  recordConsent: (chatIds: string[], statement?: string) =>
+    api('/api/personal-telegram/consent', {
       method: 'POST',
-      body: JSON.stringify({ chatIds, selected }),
+      body: JSON.stringify({ chatIds, statement }),
+    }),
+  revokeConsent: (chatIds: string[]) =>
+    api('/api/personal-telegram/consent/revoke', {
+      method: 'POST',
+      body: JSON.stringify({ chatIds }),
     }),
   startImport: (body: {
     chatIds?: string[];
     dateFrom?: string;
     dateTo?: string;
     autoIndex?: boolean;
+    consentAccepted?: boolean;
   }) =>
-    api<{ id: string; status: string }>('/api/personal-telegram/import', {
+    api<{ id: string; status: string; totalItems?: number }>('/api/personal-telegram/import', {
       method: 'POST',
       body: JSON.stringify(body),
     }),
@@ -192,6 +223,8 @@ export const personalTelegramApi = {
     api(`/api/personal-telegram/jobs/${jobId}/pause`, { method: 'POST', body: JSON.stringify({}) }),
   resumeJob: (jobId: string) =>
     api(`/api/personal-telegram/jobs/${jobId}/resume`, { method: 'POST', body: JSON.stringify({}) }),
+  cancelJob: (jobId: string) =>
+    api(`/api/personal-telegram/jobs/${jobId}/cancel`, { method: 'POST', body: JSON.stringify({}) }),
   startSync: () =>
     api('/api/personal-telegram/sync/start', { method: 'POST', body: JSON.stringify({}) }),
   stopSync: () =>
@@ -407,7 +440,25 @@ export interface PersonalTelegramChat {
   knowledgeDocumentId?: string | null;
   indexStatus?: string;
   reviewApproved?: boolean;
+  consentGranted?: boolean;
   lastImportedAt?: string;
+  lastActivityAt?: string;
+  lastMessagePreview?: string;
+  unreadCount?: number;
+  photoUrl?: string | null;
+  alreadyImported?: boolean;
+}
+
+export interface PersonalTelegramPreviewMessage {
+  id: string;
+  telegramMessageId: string;
+  senderId?: string;
+  senderName?: string;
+  text?: string;
+  hasMedia?: boolean;
+  mediaType?: string;
+  messageDate?: string;
+  indexed?: boolean;
 }
 
 export interface PersonalTelegramJob {
