@@ -164,6 +164,7 @@ export const personalTelegramApi = {
       isSelected?: boolean;
       isExcluded?: boolean;
       syncEnabled?: boolean;
+      autoReplyEnabled?: boolean;
       reviewApproved?: boolean;
     }
   ) =>
