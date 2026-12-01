@@ -195,6 +195,19 @@ export const personalTelegramApi = {
     api('/api/personal-telegram/sync/start', { method: 'POST', body: JSON.stringify({}) }),
   stopSync: () =>
     api('/api/personal-telegram/sync/stop', { method: 'POST', body: JSON.stringify({}) }),
+  setAutoReply: (body: {
+    enabled: boolean;
+    scope?: 'private' | 'selected' | 'all_incoming';
+  }) =>
+    api<{
+      autoReplyEnabled: boolean;
+      autoReplyScope: string;
+      listenerRunning?: boolean;
+      message?: string;
+    }>('/api/personal-telegram/auto-reply', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
   knowledge: () =>
     api<{ items: PersonalTelegramKnowledgeItem[] }>('/api/personal-telegram/knowledge'),
   indexChats: (chatIds: string[], force = false) =>
@@ -371,6 +384,8 @@ export interface PersonalTelegramAccount {
   firstName?: string | null;
   lastName?: string | null;
   liveSyncEnabled?: boolean;
+  autoReplyEnabled?: boolean;
+  autoReplyScope?: string;
   lastSyncAt?: string | null;
   connectedAt?: string | null;
   lastError?: string | null;
@@ -385,6 +400,7 @@ export interface PersonalTelegramChat {
   isSelected: boolean;
   isExcluded: boolean;
   syncEnabled: boolean;
+  autoReplyEnabled?: boolean;
   importedMessageCount: number;
   lastSyncedMessageId?: string;
   knowledgeDocumentId?: string | null;

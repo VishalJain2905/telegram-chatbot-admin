@@ -150,8 +150,9 @@ export default function PersonalTelegramPage() {
           Personal Telegram
         </h1>
         <p className="mt-1 text-sm text-ink-500">
-          Connect your personal Telegram account (MTProto), import selected chats into the existing
-          RAG knowledge base, and optionally sync new messages. Bot API integration is unchanged.
+          Connect your <strong>personal</strong> Telegram account. When AI Auto-Reply is ON, anyone
+          who DMs that account gets answers from your knowledge base — replies are sent as you
+          (not the Bot API bot).
         </p>
       </div>
 
@@ -364,7 +365,8 @@ export default function PersonalTelegramPage() {
                     <th className="px-3 py-2">Select</th>
                     <th className="px-3 py-2">Title</th>
                     <th className="px-3 py-2">Type</th>
-                    <th className="px-3 py-2">Sync</th>
+                    <th className="px-3 py-2">AI reply</th>
+                    <th className="px-3 py-2">KB Sync</th>
                     <th className="px-3 py-2">Exclude</th>
                     <th className="px-3 py-2">Imported</th>
                   </tr>
@@ -399,6 +401,20 @@ export default function PersonalTelegramPage() {
                           )}
                         </td>
                         <td className="px-3 py-2">{chat.chatType}</td>
+                        <td className="px-3 py-2">
+                          <input
+                            type="checkbox"
+                            checked={!!chat.autoReplyEnabled}
+                            disabled={chat.isExcluded}
+                            title="Used when scope = selected"
+                            onChange={async (e) => {
+                              await personalTelegramApi.updateChat(chat.id, {
+                                autoReplyEnabled: e.target.checked,
+                              });
+                              await refresh();
+                            }}
+                          />
+                        </td>
                         <td className="px-3 py-2">
                           <input
                             type="checkbox"
@@ -528,13 +544,39 @@ export default function PersonalTelegramPage() {
             </div>
           </section>
 
-          {/* D. Automatic Synchronization */}
-          <section className="rounded-2xl border border-ink-200 bg-white p-5 dark:border-ink-700 dark:bg-ink-900">
-            <h2 className="mb-2 text-lg font-semibold">Automatic Synchronization</h2>
-            <p className="mb-4 text-sm text-ink-500">
-              Only chats with <strong>Sync</strong> enabled are watched. The personal account never
-              auto-sends messages.
+          {/* D. AI Auto-Reply (personal account) */}
+          <section className="rounded-2xl border border-emerald-200 bg-emerald-50/40 p-5 dark:border-emerald-900 dark:bg-emerald-950/20">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold">AI Auto-Reply (Personal Account)</h2>
+              {account?.autoReplyEnabled ? (
+                <StatusPill value="CONNECTED" />
+              ) : (
+                <StatusPill value="DISCONNECTED" />
+              )}
+            </div>
+            <p className="mb-4 text-sm text-ink-600 dark:text-ink-300">
+              Jab koi is personal number pe message kare, AI knowledge base se jawab dega aur{' '}
+              <strong>usi personal account se</strong> reply bhejega (Telegram Bot alag hai).
+              Default: sirf private DMs.
             </p>
+            <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
+              <label className="flex items-center gap-2">
+                Scope
+                <select
+                  className="rounded-lg border border-ink-200 bg-white px-2 py-1 dark:border-ink-700 dark:bg-ink-900"
+                  id="auto-reply-scope"
+                  defaultValue={account?.autoReplyScope || 'private'}
+                >
+                  <option value="private">Private DMs only</option>
+                  <option value="selected">Only chats marked Auto-reply</option>
+                  <option value="all_incoming">All incoming (except excluded)</option>
+                </select>
+              </label>
+              <span className="text-ink-500">
+                Status: {account?.autoReplyEnabled ? 'ON' : 'OFF'}
+                {account?.liveSyncEnabled ? ' · listener running' : ''}
+              </span>
+            </div>
             <div className="flex flex-wrap gap-3">
               <button
                 className="rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white"
@@ -542,17 +584,45 @@ export default function PersonalTelegramPage() {
                 onClick={async () => {
                   setBusy(true);
                   try {
-                    await personalTelegramApi.startSync();
-                    setMessage('Live sync enabled.');
+                    const scopeEl = document.getElementById(
+                      'auto-reply-scope'
+                    ) as HTMLSelectElement | null;
+                    const scope = (scopeEl?.value || 'private') as
+                      | 'private'
+                      | 'selected'
+                      | 'all_incoming';
+                    const result = await personalTelegramApi.setAutoReply({
+                      enabled: true,
+                      scope,
+                    });
+                    setMessage(result.message || 'AI auto-reply enabled.');
                     await refresh();
                   } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Sync start failed');
+                    setError(err instanceof Error ? err.message : 'Failed to enable auto-reply');
                   } finally {
                     setBusy(false);
                   }
                 }}
               >
-                Enable live sync
+                Turn ON AI auto-reply
+              </button>
+              <button
+                className="rounded-xl border border-ink-200 px-4 py-2 text-sm dark:border-ink-700"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    const result = await personalTelegramApi.setAutoReply({ enabled: false });
+                    setMessage(result.message || 'AI auto-reply disabled.');
+                    await refresh();
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Failed to disable');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+              >
+                Turn OFF
               </button>
               <button
                 className="rounded-xl border border-ink-200 px-4 py-2 text-sm dark:border-ink-700"
@@ -561,16 +631,16 @@ export default function PersonalTelegramPage() {
                   setBusy(true);
                   try {
                     await personalTelegramApi.stopSync();
-                    setMessage('Live sync stopped.');
+                    setMessage('Listener stopped (auto-reply + sync).');
                     await refresh();
                   } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Sync stop failed');
+                    setError(err instanceof Error ? err.message : 'Stop failed');
                   } finally {
                     setBusy(false);
                   }
                 }}
               >
-                Pause / stop sync
+                Stop listener
               </button>
             </div>
           </section>
