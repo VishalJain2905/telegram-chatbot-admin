@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Moon,
   Settings2,
+  Smartphone,
   Sun,
   X,
 } from 'lucide-react';
@@ -24,6 +25,7 @@ const links = [
   { to: '/ai', label: 'AI Config', icon: Settings2 },
   { to: '/analytics', label: 'Analytics', icon: Activity },
   { to: '/playground', label: 'Playground', icon: FlaskConical },
+  { to: '/personal-telegram', label: 'Personal Telegram', icon: Smartphone },
 ];
 
 export default function DashboardLayout() {

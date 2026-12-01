@@ -117,6 +117,97 @@ export const aiApi = {
     }),
 };
 
+export const personalTelegramApi = {
+  status: () =>
+    api<{
+      connected: boolean;
+      account: PersonalTelegramAccount | null;
+      credentialsHint: { needApiId: boolean; needApiHash: boolean; docs: string };
+    }>('/api/personal-telegram/status'),
+  startConnect: (body: { apiId: number; apiHash: string; phone: string }) =>
+    api<{ accountId: string; authStatus: string; message: string }>(
+      '/api/personal-telegram/connect/start',
+      { method: 'POST', body: JSON.stringify(body) }
+    ),
+  verifyOtp: (body: { accountId: string; code: string }) =>
+    api<{
+      accountId: string;
+      authStatus: string;
+      requires2FA?: boolean;
+      message: string;
+      account?: PersonalTelegramAccount;
+    }>('/api/personal-telegram/connect/verify-otp', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  verify2FA: (body: { accountId: string; password: string }) =>
+    api<{ accountId: string; authStatus: string; account?: PersonalTelegramAccount; message: string }>(
+      '/api/personal-telegram/connect/verify-2fa',
+      { method: 'POST', body: JSON.stringify(body) }
+    ),
+  disconnect: () =>
+    api('/api/personal-telegram/disconnect', { method: 'POST', body: JSON.stringify({}) }),
+  refreshChats: () =>
+    api<{ items: PersonalTelegramChat[] }>('/api/personal-telegram/chats/refresh', {
+      method: 'POST',
+      body: JSON.stringify({}),
+    }),
+  chats: (params?: { search?: string; selectedOnly?: boolean }) => {
+    const q = new URLSearchParams();
+    if (params?.search) q.set('search', params.search);
+    if (params?.selectedOnly) q.set('selectedOnly', 'true');
+    return api<{ items: PersonalTelegramChat[] }>(`/api/personal-telegram/chats?${q}`);
+  },
+  updateChat: (
+    chatId: string,
+    body: {
+      isSelected?: boolean;
+      isExcluded?: boolean;
+      syncEnabled?: boolean;
+      reviewApproved?: boolean;
+    }
+  ) =>
+    api(`/api/personal-telegram/chats/${chatId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  bulkSelect: (chatIds: string[], selected: boolean) =>
+    api<{ items: PersonalTelegramChat[] }>('/api/personal-telegram/chats/bulk-select', {
+      method: 'POST',
+      body: JSON.stringify({ chatIds, selected }),
+    }),
+  startImport: (body: {
+    chatIds?: string[];
+    dateFrom?: string;
+    dateTo?: string;
+    autoIndex?: boolean;
+  }) =>
+    api<{ id: string; status: string }>('/api/personal-telegram/import', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  jobs: () => api<{ items: PersonalTelegramJob[] }>('/api/personal-telegram/jobs'),
+  pauseJob: (jobId: string) =>
+    api(`/api/personal-telegram/jobs/${jobId}/pause`, { method: 'POST', body: JSON.stringify({}) }),
+  resumeJob: (jobId: string) =>
+    api(`/api/personal-telegram/jobs/${jobId}/resume`, { method: 'POST', body: JSON.stringify({}) }),
+  startSync: () =>
+    api('/api/personal-telegram/sync/start', { method: 'POST', body: JSON.stringify({}) }),
+  stopSync: () =>
+    api('/api/personal-telegram/sync/stop', { method: 'POST', body: JSON.stringify({}) }),
+  knowledge: () =>
+    api<{ items: PersonalTelegramKnowledgeItem[] }>('/api/personal-telegram/knowledge'),
+  indexChats: (chatIds: string[], force = false) =>
+    api('/api/personal-telegram/knowledge/index', {
+      method: 'POST',
+      body: JSON.stringify({ chatIds, force }),
+    }),
+  deleteKnowledge: (chatId: string) =>
+    api(`/api/personal-telegram/knowledge/${chatId}`, { method: 'DELETE' }),
+  importHistory: () =>
+    api<{ items: Array<Record<string, unknown>> }>('/api/personal-telegram/import-history'),
+};
+
 export interface AdminUser {
   id: string;
   email: string;
@@ -269,4 +360,66 @@ export interface PlaygroundResult {
   promptTokens: number;
   completionTokens: number;
   model: string;
+}
+
+export interface PersonalTelegramAccount {
+  id: string;
+  phone: string;
+  authStatus: string;
+  telegramUserId?: string | null;
+  username?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  liveSyncEnabled?: boolean;
+  lastSyncAt?: string | null;
+  connectedAt?: string | null;
+  lastError?: string | null;
+}
+
+export interface PersonalTelegramChat {
+  id: string;
+  telegramChatId: string;
+  title?: string;
+  username?: string;
+  chatType: string;
+  isSelected: boolean;
+  isExcluded: boolean;
+  syncEnabled: boolean;
+  importedMessageCount: number;
+  lastSyncedMessageId?: string;
+  knowledgeDocumentId?: string | null;
+  indexStatus?: string;
+  reviewApproved?: boolean;
+  lastImportedAt?: string;
+}
+
+export interface PersonalTelegramJob {
+  id: string;
+  kind: string;
+  status: string;
+  progress: number;
+  totalItems: number;
+  processedItems: number;
+  successCount?: number;
+  failCount?: number;
+  errorMessage?: string;
+  logs?: string[];
+  dateFrom?: string;
+  dateTo?: string;
+  autoIndex?: boolean;
+  startedAt?: string;
+  completedAt?: string;
+  createdAt?: string;
+}
+
+export interface PersonalTelegramKnowledgeItem {
+  chatId: string;
+  title?: string;
+  chatType?: string;
+  documentId?: string | null;
+  indexStatus?: string;
+  reviewApproved?: boolean;
+  importedMessageCount?: number;
+  documentStatus?: string | null;
+  chunkCount?: number;
 }
