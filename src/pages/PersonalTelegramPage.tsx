@@ -555,9 +555,12 @@ export default function PersonalTelegramPage() {
               )}
             </div>
             <p className="mb-4 text-sm text-ink-600 dark:text-ink-300">
-              Jab koi is personal number pe message kare, AI knowledge base se jawab dega aur{' '}
-              <strong>usi personal account se</strong> reply bhejega (Telegram Bot alag hai).
-              Default: sirf private DMs.
+              Jab koi is personal number pe <strong>DM</strong> kare, AI knowledge base se jawab
+              dega aur <strong>usi personal account se</strong> reply bhejega.
+              <br />
+              <strong>Private DMs only</strong> = saare personal chats (AI REPLY column ki zaroorat
+              nahi). Groups/channels (<code>-100…</code>) is scope me skip hote hain. Render free
+              tier soye to replies ruk sakte hain — service wake/live rakho.
             </p>
             <div className="mb-4 flex flex-wrap items-center gap-3 text-sm">
               <label className="flex items-center gap-2">
